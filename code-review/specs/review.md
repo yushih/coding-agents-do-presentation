@@ -26,3 +26,16 @@ Use a checkout with multiple changed files, at least two hunks, and a replacemen
 - Use the keyboard to select a line and submit a comment. Check the acknowledgment. Edit the selected file externally and observe the updated diff.
 
 The integration suite covers inventory, a first commit baseline, rename and deletion, a paired line, a socket acknowledgment and an unsolicited update. The browser scenarios are manual checks.
+
+## Selection links
+
+The hash is a URLSearchParams query. The file is the repository-relative display path (destination for a rename). A file-only link opens the file. A code link also supplies `side=old|new` and `line`. Optional `endLine` defaults to the start line. Lines are one-based and inclusive. Columns are one-based UTF-16 cursor positions, matching browser text offsets. Selection starts at `col` and stops immediately before `endCol`. Omitting either column extends that boundary to the beginning or end of its line.
+
+| Selection in src/app.ts | Fragment |
+| --- | --- |
+| Old line 8 | `#file=src%2Fapp.ts&side=old&line=8` |
+| New lines 8 through 12 | `#file=src%2Fapp.ts&side=new&line=8&endLine=12` |
+| Characters 3 through 6 on line 8 | `#file=src%2Fapp.ts&side=new&line=8&col=3&endCol=7` |
+| Line 8 column 3 through the first six characters of line 12 | `#file=src%2Fapp.ts&side=new&line=8&endLine=12&col=3&endCol=7` |
+
+Opening a link or using browser history restores the file and highlights the displayed source range on its specified side. Scroll to its start when the snapshot arrives. A click selects a whole line and opens its comment form. Selecting text on one side writes the normalized range, including backward drags. Inline context can represent either side. A linked selection opens without a comment form. Links address the current diff, so unavailable files or endpoints have a visible status. A link carries no repository identity or historical revision.
