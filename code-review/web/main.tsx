@@ -1,8 +1,9 @@
 import React,{useState,useEffect,useMemo,useRef} from "react"
 import {createRoot} from "react-dom/client"
-import {Incoming,Request,type Anchor,type Snapshot,type FileEntry} from "../api/contract"
+import {Incoming,Request,type Anchor,type Snapshot,type Presentation,type FileEntry} from "../api/contract"
 import {hunks,paired,type Line} from "./hunks"
 import {parseFragment,formatFragment,readTextSelection,type Address} from "./fragment"
+import {PresentationDrawer} from "./PresentationDrawer"
 import "./style.css"
 
 const narrow=matchMedia("(max-width:759px)").matches
@@ -26,6 +27,8 @@ function Branch({node,selected,select}:{node:Folder,selected:string,select:(path
   {node.files.map(f=><button className={'file '+f.status} aria-current={selected===f.path} title={f.from?f.from+' → '+f.path:f.path} key={f.path} onClick={()=>select(f.path)}><span>{f.path.split("/").at(-1)}</span><b aria-label={f.status}>{symbols[f.status]}</b></button>)}</>
 }
 function App(){
+  const [presentation,setPresentation]=useState<Presentation>()
+  const [showPresentation,setShowPresentation]=useState(true)
   const [review,setReview]=useState<Snapshot>(),[hash,setHash]=useState(location.hash)
   const address=useMemo(()=>parseFragment(hash),[hash])
   const path=address?.path, range=address?.range
@@ -51,9 +54,10 @@ function App(){
     function connect(){
       const ws=new WebSocket('ws://'+location.host+'/rpc')
       socket.current=ws
-      ws.onopen=()=>{setStatus("Connected");ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"review.get"})))}
+      ws.onopen=()=>{setPresentation(undefined);setStatus("Connected");ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"review.get"})))}
       ws.onmessage=e=>{
         const msg=Incoming.parse(JSON.parse(e.data))
+        if("method" in msg && msg.method==="presentation.updated"){setPresentation(msg.params);return}
         if("error" in msg){setPending(false);setNotice(msg.error.message);return}
         const data="params" in msg?msg.params:msg.result
         if(data)setReview(data)
@@ -114,8 +118,8 @@ function App(){
           ? <>{line.text.slice(0,start)}<mark>{line.text.slice(start,end)}</mark>{line.text.slice(end)}</>
           : line.text}</code></div>
   }
-  return <><header><strong>Worktree Review</strong><span>{review?.repository}</span><em>{status}</em></header>
-  <div className="layout">{open&&<aside><h2>Files</h2><Branch node={directory} selected={selected?.path??""} select={choose}/></aside>}
+  return <><header><strong>Worktree Review</strong><span>{review?.repository}</span>{presentation&&<button className="presentation-toggle" aria-expanded={showPresentation} aria-controls="presentation" onClick={()=>setShowPresentation(!showPresentation)}>{showPresentation?"Hide presentation":"Show presentation"}</button>}<em>{status}</em></header>
+  <div className="layout">{presentation&&<PresentationDrawer visible={showPresentation} presentation={presentation}/>}{open&&<aside><h2>Files</h2><Branch node={directory} selected={selected?.path??""} select={choose}/></aside>}
   <main><nav><button onClick={()=>setOpen(!open)} aria-expanded={open}>{open?"Hide files":"Show files"}</button><div className="switch"><button aria-pressed={split} onClick={()=>setSplit(true)}>Split</button><button aria-pressed={!split} onClick={()=>setSplit(false)}>Inline</button></div><button disabled={position<=0} onClick={()=>step(-1)}>Previous diff</button><button disabled={position+1>=stops.length} onClick={()=>step(1)}>Next diff</button></nav>
   <section ref={section} onPointerDown={()=>{dragged.current=false}} onPointerUp={()=>{dragged.current=captureSelection()}} onKeyUp={e=>{if(e.shiftKey)captureSelection()}}><h1>{selected?.path??path??(review?"Empty repository":"Opening repository…")}</h1>{linkError&&<p role="status">{linkError}</p>}{selected&&<p>{selected.status}{selected.from&&' · moved from '+selected.from}</p>}
   {selected&&!blocks.length&&<pre>{selected.patch || (selected.status==="clean"?"No uncommitted changes.":"No text changes.")}</pre>}

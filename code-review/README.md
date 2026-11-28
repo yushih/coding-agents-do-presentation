@@ -16,3 +16,23 @@ Select a file in the explorer. Previous diff and Next diff navigate hunks across
 Start with the [repository guide for agents and contributors](AGENTS.md). It identifies the source of truth for each kind of change and the checks to run before handoff. The [review specification](specs/review.md) defines acceptance scenarios. The [architecture guide](docs/architecture.md) explains component ownership and design decisions. The [shared Zod contract](api/contract.ts) defines the wire interface.
 
 Click a diff line or select source text to update the URL. Copy the address to reopen that selection in the same repository. See [selection link examples](specs/review.md#selection-links) for whole-line and column ranges.
+
+## Presenting a review
+
+Send a UTF-8 TOML file to the running server (4 MiB maximum).
+
+```sh
+curl --fail -H 'Content-Type: application/toml' --data-binary @presentation.toml http://127.0.0.1:5173/api/presentation
+```
+
+```toml
+[[pages]]
+html = '<h2>Review the change</h2><a href="#file=src%2Fapp.ts&side=new&line=8">Open line 8</a>'
+
+[[pages]]
+html = """<pre class="mermaid">flowchart LR
+  Browser --> Server
+</pre>"""
+```
+
+A successful upload returns HTTP 204 and replaces the presentation for connected reviewers. New tabs receive the latest presentation. It is held in memory until the server exits.

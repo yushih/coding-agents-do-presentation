@@ -8,3 +8,19 @@
 .line.selected-line,.line mark {background:#ffe29a;color:#30250e}
 .line.selected-line {box-shadow:inset 3px 0 #9b6900}
 .line:focus-visible {outline:2px solid #138165;outline-offset:-2px}
+
+.presentation {flex:0 0 clamp(240px,28vw,540px);min-width:0;overflow:auto;overscroll-behavior:contain;background:#f3f5f1;border-right:1px solid #c8d2cd;padding:16px}
+.presentation-toggle {color:#173b33;font-size:13px}
+.page-number {display:flex;align-items:center;gap:8px;margin:16px 0 8px;color:#50665b;font:12px monospace}
+.page-number::after {content:"";height:1px;background:#c8d2cd;flex:1}
+.page-content {background:white;padding:12px;overflow-wrap:anywhere;overflow:auto}
+.page-content :first-child {margin-top:0}
+.page-content :last-child {margin-bottom:0}
+.page-content img,.page-content svg {max-width:100%;height:auto}
+.page-content a {color:#175c49;text-decoration:underline}
+@media(max-width:759px){
+  .presentation {flex-basis:42%;padding:8px}
+  header:has(.presentation-toggle) {gap:6px;padding:0 6px}
+  header:has(.presentation-toggle) span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .presentation-toggle {line-height:1.2}
+}

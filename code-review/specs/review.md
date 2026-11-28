@@ -39,3 +39,9 @@ The hash is a URLSearchParams query. The file is the repository-relative display
 | Line 8 column 3 through the first six characters of line 12 | `#file=src%2Fapp.ts&side=new&line=8&endLine=12&col=3&endCol=7` |
 
 Opening a link or using browser history restores the file and highlights the displayed source range on its specified side. Scroll to its start when the snapshot arrives. A click selects a whole line and opens its comment form. Selecting text on one side writes the normalized range, including backward drags. Inline context can represent either side. A linked selection opens without a comment form. Links address the current diff, so unavailable files or endpoints have a visible status. A link carries no repository identity or historical revision.
+
+## Presentation acceptance
+
+Upload a TOML presentation as described in [the presentation design](../PRESENTATION_DESIGN.md). Connected reviewers see the ordered pages and new connections receive the latest accepted presentation. Reject an invalid upload without replacing the current pages. Reloading the server starts a fresh session.
+
+With a presentation loaded, verify that the left drawer opens by default, has a numbered separator above each page and scrolls independently. Toggle it and check that the review pane uses the freed space. A page can contain formatted HTML, Mermaid diagrams and selection links. Follow a link and verify the corresponding source highlight in the review pane.

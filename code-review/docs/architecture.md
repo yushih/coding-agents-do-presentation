@@ -22,3 +22,5 @@ One Node.js process reviews one repository selected at launch. It resolves the G
 **Comment acknowledgment is the v1 boundary.** A successful response means the backend accepted the location and content. Durable comments would require decisions about storage and how anchors survive later edits. Capture those semantics in the specification before extending the contract.
 
 The browser owns the [selection fragment](../specs/review.md#selection-links). Resolve links against source coordinates in the latest snapshot so a change of diff layout preserves their meaning. The fragment never enters the WebSocket protocol.
+
+The [presentation upload handler](../server/presentation.ts) validates a raw TOML document against the shared Zod contract before publishing it. The process retains the latest accepted pages and sends them over the review socket on upload and connection. The [presentation drawer](../web/PresentationDrawer.tsx) sanitizes page HTML, renders embedded Mermaid diagrams on demand and uses the existing selection fragment for code links.

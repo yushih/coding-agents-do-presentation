@@ -3,7 +3,8 @@ import { resolve } from "node:path"
 import { Effect } from "effect"
 import { createServer as createVite } from "vite"
 import { WebSocketServer, WebSocket } from "ws"
-import { Request } from "../api/contract"
+import { receivePresentation } from "./presentation"
+import { Request, PresentationUpload, type Presentation } from "../api/contract"
 import { git,snapshot } from "./repository"
 
 const target=resolve(process.argv[2] ?? ".")
@@ -14,7 +15,18 @@ const port=Number(process.env.PORT ?? 5173)
 const host="127.0.0.1"
 const server=createServer()
 const vite=await createVite({server:{middlewareMode:true,hmr:false},appType:"spa"})
-server.on("request",vite.middlewares)
+let presentation: Presentation | undefined
+function presentationEvent(value: Presentation) {
+  return JSON.stringify({jsonrpc:"2.0",method:"presentation.updated",params:value})
+}
+server.on("request",(request,response)=>{
+  if(request.url?.split("?")[0] !== PresentationUpload.path) return vite.middlewares(request,response)
+  void receivePresentation(request,response,`http://${host}:${port}`,value=>{
+    presentation=value
+    const event=presentationEvent(value)
+    for(const ws of sockets.clients) if(ws.readyState===WebSocket.OPEN) ws.send(event)
+  })
+})
 const sockets=new WebSocketServer({noServer:true})
 server.on("upgrade",(req,socket,head)=>{
   if(req.url!=="/rpc" || req.headers.host!==host+":"+port || (req.headers.origin && req.headers.origin!=="http://"+host+":"+port)) return socket.destroy()
@@ -22,6 +34,7 @@ server.on("upgrade",(req,socket,head)=>{
 })
 sockets.on("connection",ws=>{
   ws.on("error",console.error)
+  if(presentation) ws.send(presentationEvent(presentation))
   ws.on("message",raw=>{
     let value
     const fail=(id:unknown,code:number,message:string)=>ws.send(JSON.stringify({jsonrpc:"2.0",id,error:{code,message}}))

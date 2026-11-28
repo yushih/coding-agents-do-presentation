@@ -1,6 +1,7 @@
 import test,{type TestContext} from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync,spawn } from "node:child_process"
+import { createInterface } from "node:readline"
 import { once } from "node:events"
 import { mkdtempSync,writeFileSync,rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -36,7 +37,10 @@ test("socket snapshot, noop comment and unsolicited repository update",{timeout:
   const {root,write}=fixture(t)
   const server=spawn(process.execPath,["--import","tsx","server/main.ts",root],{env:{...process.env,PORT:"15473"},stdio:["ignore","pipe","pipe"]})
   try {
-    await Promise.race([once(server.stdout,"data"),once(server,"exit").then(()=>{throw Error("Server exited during startup")})])
+    const output=createInterface({input:server.stdout})
+    for await (const line of output) {
+      if (line.includes(" at http://127.0.0.1:15473")) break
+    }
     const ws=new WebSocket("ws://127.0.0.1:15473/rpc")
     try{
       await once(ws,"open")
@@ -47,7 +51,19 @@ test("socket snapshot, noop comment and unsolicited repository update",{timeout:
       assert.deepEqual(await receive(),{jsonrpc:"2.0",id:2,result:null})
       write("file","updated\n")
       const event=await receive()
-      assert.ok("params" in event && event.params.files[0].patch.includes("+updated"))
+      assert.ok("method" in event && event.method==="review.updated" && event.params.files[0].patch.includes("+updated"))
+      const upload=(body:string)=>fetch("http://127.0.0.1:15473/api/presentation",{
+        method:"POST",headers:{"Content-Type":"application/toml"},body
+      })
+      const incoming=receive()
+      // Multiline inline tables with a trailing comma are valid TOML 1.1.
+      assert.equal((await upload('pages = [{\n html = "<h2>Review</h2>",\n}]')).status,204)
+      const expected={jsonrpc:"2.0",method:"presentation.updated",params:{pages:[{html:"<h2>Review</h2>"}]}}
+      assert.deepEqual(await incoming,expected)
+      for (const invalid of ["pages = [","pages = [{html = 1}]"]) assert.equal((await upload(invalid)).status,400)
+      const late=new WebSocket("ws://127.0.0.1:15473/rpc")
+      try {assert.deepEqual(JSON.parse((await once(late,"message"))[0].toString()),expected)}
+      finally {late.terminate()}
     }finally{ws.terminate()}
   }finally{server.kill()}
 })
