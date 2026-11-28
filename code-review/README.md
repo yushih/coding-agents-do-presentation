@@ -13,8 +13,4 @@ Select a file in the explorer. Previous diff and Next diff navigate hunks across
 
 ## Specification-driven development
 
-Start changes in [the review specification](specs/review.md). Update [the shared Zod contract](api/contract.ts) for protocol changes, add acceptance coverage in [the integration tests](server/review.test.ts), then implement the server and UI.
-
-The Node service runs repository reads as Effects. A connected browser receives an initial snapshot and replacement snapshots when a sequential polling pass detects a change. The starting implementation includes all changed patches in each snapshot. This favors small and medium worktrees. Git supplies rename detection and binary-file summaries.
-
-Run `npm test` for Git and WebSocket integration checks and `npm run build` for strict TypeScript validation and the frontend bundle.
+Start with the [repository guide for agents and contributors](AGENTS.md). It identifies the source of truth for each kind of change and the checks to run before handoff. The [review specification](specs/review.md) defines acceptance scenarios. The [architecture guide](docs/architecture.md) explains component ownership and design decisions. The [shared Zod contract](api/contract.ts) defines the wire interface.

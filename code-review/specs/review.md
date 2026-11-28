@@ -4,3 +4,25 @@ Compare the final worktree with HEAD (empty tree before the first commit). Inclu
 A local server owns one repository. Browsers request a snapshot over WebSocket and receive replacement snapshots when its contents change. Comments carry the displayed path, side, one-based line and text. A successful acknowledgment has no persistence side effects.
 
 At desktop width start in split view with the explorer visible. Below 760px start inline with the explorer hidden. Allow manual overrides. Previous and next step through diff hunks across files. Every displayed source line accepts a comment.
+
+## Acceptance scenarios
+
+| Scenario | Observable outcome |
+| --- | --- |
+| Inventory | A clean tracked file remains selectable. A visible untracked file appears as added. An ignored untracked file is absent. |
+| Review baseline | A staged edit followed by an unstaged edit shows the final content against HEAD. Before the first commit, new files appear as additions. |
+| Moves and removals | A Git-detected rename appears at its destination with the source path available. A deleted file still exposes its old lines. |
+| External edit | With a browser connected, editing a file on disk updates the review without a browser action. Reconnecting loads a snapshot and resumes updates. |
+| Comment delivery | Submitting nonblank text sends the displayed repository-relative path, side, one-based source line and content. The server acknowledges receipt. |
+
+## Browser acceptance
+
+Use a checkout with multiple changed files, at least two hunks, and a replacement whose old and new line numbers differ.
+
+- Open at desktop width. The explorer starts visible and split view uses the available main pane. Hide the explorer and verify the diff expands.
+- Open below 760px. The explorer starts hidden and the diff starts inline. Open the tree, select a file, then switch modes. The same file remains selected.
+- Step forward and backward across hunks and a file boundary. The destination hunk comes into view and navigation stops at the ends.
+- Select a deleted line on the left and an added line on the right. Check the side and source number in each comment form. Alignment padding has no comment action. In inline view, a deletion still addresses its old line.
+- Use the keyboard to select a line and submit a comment. Check the acknowledgment. Edit the selected file externally and observe the updated diff.
+
+The integration suite covers inventory, a first commit baseline, rename and deletion, a paired line, a socket acknowledgment and an unsolicited update. The browser scenarios are manual checks.

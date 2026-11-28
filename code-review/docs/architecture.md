@@ -1,0 +1,22 @@
+# Architecture and decisions
+
+One Node.js process reviews one repository selected at launch. It resolves the Git root, builds the first snapshot, and serves the React application through Vite middleware. The browser connects to the same loopback host at `/rpc`. The repository can be a separate checkout from the tool.
+
+| Component | Responsibility |
+| --- | --- |
+| [Repository reader](../server/repository.ts) | Run Git through Effect, enumerate paths, classify changes and obtain unified patches. |
+| [Process and transport](../server/main.ts) | Own the repository root, cached snapshot, refresh loop, WebSocket connections and JSON-RPC dispatch. |
+| [Shared interface](../api/contract.ts) | Define runtime schemas for entities, requests, successful responses, errors and notifications. Both endpoints import this module. Keep it browser-compatible. |
+| [Review UI](../web/main.tsx) and [layout](../web/style.css) | Own connection lifecycle, selection, tree visibility, view mode, hunk navigation and comment drafts. |
+| [Diff presentation](../web/hunks.ts) | Parse hunk headers into source coordinates and pair changed lines for display. |
+| [Integration tests](../server/review.test.ts) | Exercise repository fixtures, line pairing and a running server with a WebSocket client. |
+
+## Decisions to preserve or deliberately revise
+
+**Git owns review semantics.** Compare HEAD with the resulting working tree so staged and unstaged edits appear in a single review. Use the empty tree before the first commit. Git supplies ignore handling, rename detection and patches. A browser sends a repository-relative display path when commenting. The process chooses the repository root at startup.
+
+**One bidirectional connection carries review state.** A filesystem edit can originate outside the browser. The browser requests the cached snapshot on connection and again after reconnecting. The server serially polls Git while clients are connected and broadcasts a replacement snapshot when its content changes. This lets a reconnecting client use the same initialization path without replaying missed events. Full snapshots include changed patches, so scan cost and message size grow with the worktree. Polling cadence is an implementation choice.
+
+**Presentation shares one coordinate model.** Parse each hunk once into old and new line numbers. A deletion advances the old counter, an addition advances the new counter, and context advances both. Split view pairs rows for alignment. Padding has no source coordinate. Inline view consumes the same source lines. Keep panel width, row position and hunk index out of comment identity.
+
+**Comment acknowledgment is the v1 boundary.** A successful response means the backend accepted the location and content. Durable comments would require decisions about storage and how anchors survive later edits. Capture those semantics in the specification before extending the contract.
