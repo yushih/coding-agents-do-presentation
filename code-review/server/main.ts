@@ -1,90 +1,45 @@
-import { createServer } from "node:http"
-import { resolve } from "node:path"
-import { Effect } from "effect"
-import { createServer as createVite } from "vite"
-import { WebSocketServer, WebSocket } from "ws"
-import { receivePresentation } from "./presentation"
-import { Request, PresentationUpload, type Presentation } from "../api/contract"
-import {createChat} from "./chat"
-import { git,snapshot } from "./repository"
+import { createReadStream } from "node:fs"
+import { stat } from "node:fs/promises"
+import { extname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { startServer } from "./app.js"
 
-const target=resolve(process.argv[2] ?? ".")
-const root=(await Effect.runPromise(git(target,["rev-parse","--show-toplevel"]))).trimEnd()
-let current=await Effect.runPromise(snapshot(root))
-let serialized=JSON.stringify(current)
-const port=Number(process.env.PORT ?? 5173)
-const host="127.0.0.1"
-const server=createServer()
-const vite=await createVite({server:{middlewareMode:true,hmr:false},appType:"spa"})
-let presentation: Presentation | undefined
-function presentationEvent(value: Presentation) {
-  return JSON.stringify({jsonrpc:"2.0",method:"presentation.updated",params:value})
+const publicDir = fileURLToPath(new URL("../public/", import.meta.url))
+const contentTypes: Record<string,string> = {
+  ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8",
+  ".css":"text/css; charset=utf-8", ".svg":"image/svg+xml", ".png":"image/png",
+  ".woff2":"font/woff2", ".woff":"font/woff", ".json":"application/json"
 }
-server.on("request",(request,response)=>{
-  if(request.url?.split("?")[0] !== PresentationUpload.path) return vite.middlewares(request,response)
-  void receivePresentation(request,response,`http://${host}:${port}`,value=>{
-    presentation=value
-    const event=presentationEvent(value)
-    for(const ws of sockets.clients) if(ws.readyState===WebSocket.OPEN) ws.send(event)
-  })
+
+await startServer(async (request,response)=>{
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    response.writeHead(405,{Allow:"GET, HEAD"}).end()
+    return
+  }
+  let path: string
+  try {
+    path = decodeURIComponent((request.url ?? "/").split("?")[0])
+  } catch {
+    response.writeHead(400).end()
+    return
+  }
+  const parts = path === "/" ? ["index.html"] : path.slice(1).split("/")
+  if (parts.some(part=>!part || part.startsWith(".") || /[\\:\0]/.test(part))) {
+    response.writeHead(404).end()
+    return
+  }
+  const file = join(publicDir,...parts)
+  try {
+    const info = await stat(file)
+    if (!info.isFile()) {response.writeHead(404).end();return}
+    response.writeHead(200,{
+      "Content-Type":contentTypes[extname(file)] ?? "application/octet-stream",
+      "Content-Length":info.size,
+      "X-Content-Type-Options":"nosniff"
+    })
+    if (request.method === "HEAD") response.end()
+    else createReadStream(file).on("error",()=>response.destroy()).pipe(response)
+  } catch {
+    response.writeHead(404).end()
+  }
 })
-const chat=await Effect.runPromise(createChat)
-console.log("Chat directory: "+chat.directory)
-const subscribers=new Map<WebSocket,string>()
-const sockets=new WebSocketServer({noServer:true})
-server.on("upgrade",(req,socket,head)=>{
-  if(req.url!=="/rpc" || req.headers.host!==host+":"+port || (req.headers.origin && req.headers.origin!=="http://"+host+":"+port)) return socket.destroy()
-  sockets.handleUpgrade(req,socket,head,ws=>sockets.emit("connection",ws))
-})
-sockets.on("connection",ws=>{
-  ws.on("close",()=>subscribers.delete(ws))
-  ws.on("error",console.error)
-  if(presentation) ws.send(presentationEvent(presentation))
-  ws.on("message",raw=>{
-    let value
-    const fail=(id:unknown,code:number,message:string)=>ws.send(JSON.stringify({jsonrpc:"2.0",id,error:{code,message}}))
-    try { value=JSON.parse(raw.toString()) } catch {return fail(null,-32700,"Invalid JSON")}
-    const req=Request.safeParse(value)
-    if(!req.success){
-      const valid=value?.jsonrpc==="2.0" && typeof value.method==="string"
-      const known=["review.get","comment.add","comment.open","chat.open","chat.send"].includes(value?.method)
-      return fail(typeof value?.id==="number" || typeof value?.id==="string"?value.id:null,valid?(known?-32602:-32601):-32600,valid?(known?"Invalid parameters":"Unknown method"):"Invalid request")
-    }
-    const request=req.data
-    if(request.method!=="review.get"){
-      const {session}=request.params
-      subscribers.set(ws,session)
-      const operation=(()=>{
-        switch(request.method){
-          case "chat.open":return Effect.succeed(chat.transcript(session))
-          case "comment.open":return Effect.succeed(chat.comments(session))
-          case "chat.send":return chat.send(session,request.params.text)
-          case "comment.add":return chat.send(session,request.params.content,request.params)
-        }
-      })()
-      Effect.runFork(operation.pipe(Effect.match({
-        onSuccess:result=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({jsonrpc:"2.0",id:request.id,result}))},
-        onFailure:()=>{if(ws.readyState===WebSocket.OPEN)fail(request.id,-32000,"Could not write the chat message.")}
-      })))
-      return
-    }
-    ws.send(JSON.stringify({jsonrpc:"2.0",id:req.data.id,result:req.data.method==="review.get"?current:null}))
-  })
-})
-const replies=chat.poll((session,comment)=>{
-  const event=JSON.stringify({jsonrpc:"2.0",method:comment?"comment.updated":"chat.updated",params:comment?chat.comments(session):chat.transcript(session)})
-  for(const [ws,owner] of subscribers)if(owner===session && ws.readyState===WebSocket.OPEN)ws.send(event)
-})
-Effect.runFork(replies.pipe(Effect.catchAll(Effect.logError),Effect.delay("250 millis"),Effect.forever))
-const refresh=Effect.gen(function*(){
-  if(!sockets.clients.size)return
-  const next=yield* snapshot(root)
-  const encoded=JSON.stringify(next)
-  if(encoded===serialized)return
-  current=next
-  serialized=encoded
-  const event=JSON.stringify({jsonrpc:"2.0",method:"review.updated",params:next})
-  for(const ws of sockets.clients)if(ws.readyState===WebSocket.OPEN)ws.send(event)
-})
-Effect.runFork(refresh.pipe(Effect.catchAll(Effect.logError),Effect.delay("1 second"),Effect.forever))
-server.listen(port,host,()=>console.log(`Reviewing ${root} at http://${host}:${port}`))

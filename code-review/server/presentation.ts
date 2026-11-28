@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { parse } from "smol-toml"
-import { PresentationUpload, type Presentation } from "../api/contract"
+import { PresentationUpload, type Presentation } from "../api/contract.js"
 
 export async function receivePresentation(
   request: IncomingMessage, response: ServerResponse, origin: string,

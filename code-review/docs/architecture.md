@@ -1,11 +1,11 @@
 # Architecture and decisions
 
-One Node.js process reviews one repository selected at launch. It resolves the Git root, builds the first snapshot, and serves the React application through Vite middleware. The browser connects to the same loopback host at `/rpc`. The repository can be a separate checkout from the tool.
+One Node.js process reviews one repository selected at launch. It resolves the Git root, builds the first snapshot, and serves the React application through the frontend handler supplied by the launcher. The browser connects to the same loopback host at `/rpc`. The repository can be a separate checkout from the tool.
 
 | Component | Responsibility |
 | --- | --- |
 | [Repository reader](../server/repository.ts) | Run Git through Effect, enumerate paths, classify changes and obtain unified patches. |
-| [Process and transport](../server/main.ts) | Own the repository root, cached snapshot, refresh loop, WebSocket connections and JSON-RPC dispatch. |
+| [Process and transport](../server/app.ts) | Own the repository root, cached snapshot, refresh loop, WebSocket connections and JSON-RPC dispatch. |
 | [Shared interface](../api/contract.ts) | Define runtime schemas for entities, requests, successful responses, errors and notifications. Both endpoints import this module. Keep it browser-compatible. |
 | [Review UI](../web/main.tsx) and [layout](../web/style.css) | Own connection lifecycle, selection, tree visibility, view mode, hunk navigation and comment drafts. |
 | [Diff presentation](../web/hunks.ts) | Parse hunk headers into source coordinates and pair changed lines for display. |
@@ -28,3 +28,5 @@ The [presentation upload handler](../server/presentation.ts) validates a raw TOM
 The shared review drawer owns the tab controls and panels for Files, Presentation and the Chat panel. The review UI keeps tab choice and drawer visibility separate from the selected source range. All three panels stay mounted while switching tabs so the tree and presentation keep their local state.
 
 The [chat mailbox](../server/chat.ts) allocates a private temporary directory per server run and tracks outstanding timestamped messages. The browser opens a chat session on every connection. The server polls for matching reply files and pushes transcript updates to that session. The [Chat panel](../web/ChatPanel.tsx) displays the user message as plain text and passes reply HTML to the presentation page renderer.
+
+Development starts through `server/dev.ts`, which supplies Vite middleware. The release starts through `server/main.js`, compiled from `server/main.ts`, which serves the packaged public directory. Both delegate API routing and repository state to `server/app.ts`. Keep Node runtime dependencies in the source manifest's dependencies and browser or build tooling in devDependencies. The build derives the distribution manifest and lockfile from this split.

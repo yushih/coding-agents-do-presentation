@@ -40,3 +40,16 @@ A successful upload returns HTTP 204 and replaces the presentation for connected
 ## Replying to a chat message
 
 At startup the server prints `Chat directory: <path>`. Each submitted message appears there as a UTF-8 file named with a unique Unix timestamp in milliseconds. To reply, write an HTML snippet to a staging file, then rename it to `<timestamp>.reply` in that directory. The rename publishes the complete reply atomically. The server delivers the reply to the originating chat, which supports the same Mermaid blocks and selection links as a presentation page.
+
+## Building and running a release
+
+In the source checkout, run `npm ci` and `npm run build`. Distribute the entire generated `dist/` directory, including its lockfile and `public/` assets.
+
+On the target machine, install Node.js 22.12 or newer and Git. From the copied release directory run:
+
+```sh
+npm ci --omit=dev
+npm start -- /absolute/path/to/repository
+```
+
+The equivalent direct launch is `node server/main.js /absolute/path/to/repository`. The server locates the compiled frontend relative to its own JavaScript entry point. The repository argument and PORT setting work as in development.

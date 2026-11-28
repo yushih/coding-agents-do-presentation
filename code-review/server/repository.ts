@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process"
 import { basename } from "node:path"
 import { Effect } from "effect"
-import type { FileEntry, Snapshot } from "../api/contract"
+import type { FileEntry, Snapshot } from "../api/contract.js"
 
 export function git(cwd:string, args:string[], allowed:number[] = []) {
   return Effect.tryPromise(() => new Promise<string>((resolve,reject) => {

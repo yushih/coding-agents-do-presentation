@@ -27,6 +27,6 @@ This guide applies throughout the repository. Worktree Review helps a developer 
 
 ## Quality checks
 
-Use Node.js 22.12 or newer and Git. Install from the lockfile with `npm ci`. For executable changes run `npm test` and `npm run build`. The build checks strict TypeScript and produces the Vite bundle. Integration tests use disposable Git repositories and a local WebSocket listener.
+Use Node.js 22.12 or newer and Git. Install from the lockfile with `npm ci`. For executable changes run `npm test` and `npm run build`. The build checks strict TypeScript and produces the distributable Node application and compiled frontend. Integration tests use disposable Git repositories and a local WebSocket listener.
 
 Match verification to the change. Exercise repository semantics against real Git, wire behavior across a socket, and coordinate math with old/new line assertions. For layout or interaction changes run the affected [browser scenarios](specs/review.md#browser-acceptance) at desktop and mobile widths. Record manual results separately from automated coverage. For documentation-only edits verify paths, commands and statements against their owners.

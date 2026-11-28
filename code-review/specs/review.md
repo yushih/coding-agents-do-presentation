@@ -57,3 +57,7 @@ Sending nonblank text writes its exact UTF-8 contents to a timestamp-named file 
 ## Inline comment replies
 
 An inline comment uses the timestamped chat mailbox. Its file starts with the repository-relative path, side, one-based source line number and the first 1,000 Unicode code points of the displayed source line, followed by the comment. Keep the composer open on send. Display waiting comments and their rendered HTML replies below that line's input. Switching between paths, sides, lines or the drawer chat must keep each conversation separate, including after a WebSocket reconnect.
+
+## Distribution acceptance
+
+The development launcher serves the frontend with Vite. A release directory can be copied away from the checkout, installed with npm ci, and started with plain Node and Git. It includes compiled browser assets and executable JavaScript for the server and shared contract. Both launchers expose the same repository, WebSocket and presentation endpoints.

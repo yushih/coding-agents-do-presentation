@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rename, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect } from "effect"
-import type { Anchor, ChatTranscript, CommentTranscript } from "../api/contract"
+import type { Anchor, ChatTranscript, CommentTranscript } from "../api/contract.js"
 
 type Message = ChatTranscript["messages"][number] & {anchor?:Anchor}
 

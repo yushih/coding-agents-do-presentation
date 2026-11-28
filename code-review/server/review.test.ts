@@ -36,7 +36,7 @@ test("worktree inventory, rename, deletion, ignore rules and side coordinates",a
 })
 test("review updates and isolated file-backed comment and chat replies",{timeout:15000},async t=>{
   const {root,write}=fixture(t)
-  const server=spawn(process.execPath,["--import","tsx","server/main.ts",root],{env:{...process.env,PORT:"15473"},stdio:["ignore","pipe","pipe"]})
+  const server=spawn(process.execPath,["--import","tsx","server/dev.ts",root],{env:{...process.env,PORT:"15473"},stdio:["ignore","pipe","pipe"]})
   try {
     const output=createInterface({input:server.stdout})
     let directory=""
