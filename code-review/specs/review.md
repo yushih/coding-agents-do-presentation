@@ -60,4 +60,4 @@ An inline comment uses the timestamped chat mailbox. Its file starts with the re
 
 ## Distribution acceptance
 
-The development launcher serves the frontend with Vite. A release directory can be copied away from the checkout, installed with npm ci, and started with plain Node and Git. It includes compiled browser assets and executable JavaScript for the server and shared contract. Both launchers expose the same repository, WebSocket and presentation endpoints.
+The development launcher serves the frontend with Vite. A release directory can be copied away from the checkout, installed from its runtime manifest with `npm install --omit=dev --package-lock=false`, and started with plain Node and Git. The release omits `package-lock.json`. It includes compiled browser assets and executable JavaScript for the server and shared contract. Both launchers expose the same repository, WebSocket and presentation endpoints.

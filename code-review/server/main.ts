@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { createReadStream } from "node:fs"
 import { stat } from "node:fs/promises"
 import { extname, join } from "node:path"

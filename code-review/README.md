@@ -1,4 +1,4 @@
-# Worktree Review
+# Agent Symposium
 
 A local review tool for uncommitted Git changes. Use Node.js 22.12 or newer and Git.
 
@@ -43,12 +43,12 @@ At startup the server prints `Chat directory: <path>`. Each submitted message ap
 
 ## Building and running a release
 
-In the source checkout, run `npm ci` and `npm run build`. Distribute the entire generated `dist/` directory, including its lockfile and `public/` assets.
+In the source checkout, run `npm ci` and `npm run build`. Distribute the entire generated `dist/` directory, including its runtime manifest and `public/` assets.
 
 On the target machine, install Node.js 22.12 or newer and Git. From the copied release directory run:
 
 ```sh
-npm ci --omit=dev
+npm install --omit=dev --package-lock=false
 npm start -- /absolute/path/to/repository
 ```
 
