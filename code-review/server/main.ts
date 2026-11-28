@@ -47,14 +47,21 @@ sockets.on("connection",ws=>{
     const req=Request.safeParse(value)
     if(!req.success){
       const valid=value?.jsonrpc==="2.0" && typeof value.method==="string"
-      const known=["review.get","comment.add","chat.open","chat.send"].includes(value?.method)
+      const known=["review.get","comment.add","comment.open","chat.open","chat.send"].includes(value?.method)
       return fail(typeof value?.id==="number" || typeof value?.id==="string"?value.id:null,valid?(known?-32602:-32601):-32600,valid?(known?"Invalid parameters":"Unknown method"):"Invalid request")
     }
     const request=req.data
-    if(request.method==="chat.open" || request.method==="chat.send"){
+    if(request.method!=="review.get"){
       const {session}=request.params
       subscribers.set(ws,session)
-      const operation=request.method==="chat.open" ? Effect.succeed(chat.transcript(session)) : chat.send(session,request.params.text)
+      const operation=(()=>{
+        switch(request.method){
+          case "chat.open":return Effect.succeed(chat.transcript(session))
+          case "comment.open":return Effect.succeed(chat.comments(session))
+          case "chat.send":return chat.send(session,request.params.text)
+          case "comment.add":return chat.send(session,request.params.content,request.params)
+        }
+      })()
       Effect.runFork(operation.pipe(Effect.match({
         onSuccess:result=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({jsonrpc:"2.0",id:request.id,result}))},
         onFailure:()=>{if(ws.readyState===WebSocket.OPEN)fail(request.id,-32000,"Could not write the chat message.")}
@@ -64,8 +71,8 @@ sockets.on("connection",ws=>{
     ws.send(JSON.stringify({jsonrpc:"2.0",id:req.data.id,result:req.data.method==="review.get"?current:null}))
   })
 })
-const replies=chat.poll(session=>{
-  const event=JSON.stringify({jsonrpc:"2.0",method:"chat.updated",params:chat.transcript(session)})
+const replies=chat.poll((session,comment)=>{
+  const event=JSON.stringify({jsonrpc:"2.0",method:comment?"comment.updated":"chat.updated",params:comment?chat.comments(session):chat.transcript(session)})
   for(const [ws,owner] of subscribers)if(owner===session && ws.readyState===WebSocket.OPEN)ws.send(event)
 })
 Effect.runFork(replies.pipe(Effect.catchAll(Effect.logError),Effect.delay("250 millis"),Effect.forever))

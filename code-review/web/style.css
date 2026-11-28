@@ -37,3 +37,6 @@
 .chat-turn pre {margin:4px 0 10px}
 .chat form {flex:none;padding:10px}
 .chat textarea {resize:vertical;max-height:25vh}
+
+.comment-replies {max-height:30dvh;overflow:auto}
+.comment-replies pre {white-space:pre-wrap;overflow-wrap:anywhere}

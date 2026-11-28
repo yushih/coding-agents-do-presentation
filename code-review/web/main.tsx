@@ -1,8 +1,9 @@
 import React,{useState,useEffect,useMemo,useRef} from "react"
 import {createRoot} from "react-dom/client"
-import {Incoming,Request,type Anchor,type Snapshot,type ChatTranscript,type Presentation,type FileEntry} from "../api/contract"
+import {Incoming,Request,type Anchor,type Snapshot,type ChatTranscript,type CommentTranscript,type Presentation,type FileEntry} from "../api/contract"
 import {hunks,paired,type Line} from "./hunks"
 import {parseFragment,formatFragment,readTextSelection,type Address} from "./fragment"
+import {PageContent} from "./PresentationDrawer"
 import {ChatPanel} from "./ChatPanel"
 import {ReviewDrawer,type DrawerTab} from "./ReviewDrawer"
 import "./style.css"
@@ -48,7 +49,11 @@ function App(){
   },[])
   const [split,setSplit]=useState(!narrow),[open,setOpen]=useState(!narrow)
   const [status,setStatus]=useState("Connecting"),[index,setIndex]=useState(0)
-  const [anchor,setAnchor]=useState<Anchor>(),[content,setContent]=useState(""),[notice,setNotice]=useState("")
+  const [anchor,setAnchor]=useState<Anchor & {lineText:string}>(),[content,setContent]=useState(""),[notice,setNotice]=useState("")
+  const [comments,setComments]=useState<CommentTranscript["comments"]>([])
+  const commentRequest=useRef<number|null>(null)
+  const draftVersion=useRef(0)
+  const sentVersion=useRef(0)
   const [pending,setPending]=useState(false)
   const [chatSession]=useState(()=>crypto.randomUUID())
   const [messages,setMessages]=useState<ChatTranscript["messages"]>([])
@@ -69,11 +74,18 @@ function App(){
     function connect(){
       const ws=new WebSocket('ws://'+location.host+'/rpc')
       socket.current=ws
-      ws.onopen=()=>{ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"chat.open",params:{session:chatSession}})));setPresentation(undefined);setStatus("Connected");ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"review.get"})))}
+      ws.onopen=()=>{ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"comment.open",params:{session:chatSession}})));ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"chat.open",params:{session:chatSession}})));setPresentation(undefined);setStatus("Connected");ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"review.get"})))}
       ws.onmessage=e=>{
         const msg=Incoming.parse(JSON.parse(e.data))
         if("method" in msg && msg.method==="presentation.updated"){setPresentation(msg.params);if(!drawerChosen.current){setTab("Presentation");setOpen(true)}return}
         if("method" in msg && msg.method==="chat.updated"){setMessages(msg.params.messages);return}
+        if("method" in msg && msg.method==="comment.updated"){setComments(msg.params.comments);return}
+        if("id" in msg && commentRequest.current!==null && msg.id===commentRequest.current){
+          commentRequest.current=null;setPending(false)
+          if("error" in msg){setNotice(msg.error.message);return}
+          if(draftVersion.current===sentVersion.current)setContent("")
+        }
+        if("result" in msg && msg.result && "comments" in msg.result){setComments(msg.result.comments);return}
         const sent=chatRequest.current
         if(sent && "id" in msg && msg.id===sent.id){
           chatRequest.current=null;setSending(false)
@@ -84,9 +96,9 @@ function App(){
         if("error" in msg){setPending(false);setNotice(msg.error.message);return}
         const data="params" in msg?msg.params:msg.result
         if(data && "files" in data)setReview(data)
-        else {setPending(false);setAnchor(undefined);setContent("");setNotice("Comment received")}
+
       }
-      ws.onclose=()=>{if(active){if(chatRequest.current){chatRequest.current=null;setSending(false);setChatError("Connection interrupted. Check the conversation before resending.")}setPending(false);setStatus("Reconnecting");timer=setTimeout(connect,1000)}}
+      ws.onclose=()=>{if(active){commentRequest.current=null;if(chatRequest.current){chatRequest.current=null;setSending(false);setChatError("Connection interrupted. Check the conversation before resending.")}setPending(false);setStatus("Reconnecting");timer=setTimeout(connect,1000)}}
     }
     connect();return ()=>{active=false;clearTimeout(timer);socket.current?.close()}
   },[])
@@ -130,7 +142,7 @@ function App(){
     function click(){
       if(dragged.current){dragged.current=false;return}
       const target={path:selected!.path,side,line:number}
-      navigate({path:target.path,range:target});setAnchor(target);setContent("");setNotice("")
+      navigate({path:target.path,range:target});draftVersion.current++;setAnchor({...target,lineText:Array.from(line!.text).slice(0,1000).join("")});setContent("");setNotice("")
     }
     return <div role="button" tabIndex={0} className={'line '+(line.kind==="+"?"plus":line.kind==="-"?"minus":"")+
       (whole?" selected-line":"")+(highlighted && coord===range.line?" selection-start":"")}
@@ -149,8 +161,17 @@ function App(){
   <section ref={section} onPointerDown={()=>{dragged.current=false}} onPointerUp={()=>{dragged.current=captureSelection()}} onKeyUp={e=>{if(e.shiftKey)captureSelection()}}><h1>{selected?.path??path??(review?"Empty repository":"Opening repository…")}</h1>{linkError&&<p role="status">{linkError}</p>}{selected&&<p>{selected.status}{selected.from&&' · moved from '+selected.from}</p>}
   {selected&&!blocks.length&&<pre>{selected.patch || (selected.status==="clean"?"No uncommitted changes.":"No text changes.")}</pre>}
   {blocks.map((h,i)=><article key={i} id={'hunk-'+i}><h3>{h.heading}</h3>{split?<><div className="pair labels"><span>HEAD</span><span>Working tree</span></div>{paired(h.lines).map((r,k)=><div className="pair" key={k}>{cell(r.left,"old")}{cell(r.right,"new")}</div>)}</>:h.lines.map((l,k)=><React.Fragment key={k}>{cell(l,l.kind==="-"?"old":"new")}</React.Fragment>)}</article>)}</section>
-  {anchor&&<form onSubmit={e=>{e.preventDefault();if(socket.current?.readyState!==WebSocket.OPEN)return;socket.current.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"comment.add",params:{...anchor,content}})));setPending(true)}}>
-  <label>Comment on {anchor.path} · {anchor.side} line {anchor.line}<textarea autoFocus value={content} onChange={e=>setContent(e.target.value)}/></label><button disabled={pending||!content.trim()||status!=="Connected"}>Send comment</button> <button type="button" onClick={()=>setAnchor(undefined)}>Cancel</button></form>}
+  {anchor&&<form onSubmit={e=>{e.preventDefault();if(socket.current?.readyState!==WebSocket.OPEN||commentRequest.current!==null)return
+    const id=++sequence.current
+    commentRequest.current=id;sentVersion.current=draftVersion.current
+    socket.current.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id,method:"comment.add",params:{...anchor,content,session:chatSession}})))
+    setPending(true)}}>
+  <label>Comment on {anchor.path} · {anchor.side} line {anchor.line}<textarea autoFocus value={content} onChange={e=>{draftVersion.current++;setContent(e.target.value)}}/></label><button disabled={pending||!content.trim()||status!=="Connected"}>Send comment</button> <button type="button" onClick={()=>setAnchor(undefined)}>Cancel</button>
+  <div role="log" aria-label="Inline comment replies" className="comment-replies">
+    {comments.filter(c=>c.path===anchor.path && c.side===anchor.side && c.line===anchor.line).map(c=><div key={c.timestamp}>
+      <pre>{c.text}</pre>{c.html===undefined?<small>Waiting for reply…</small>:<PageContent html={c.html}/>}
+    </div>)}
+  </div></form>}
   {notice&&<output>{notice}</output>}</main></div></>
 }
 createRoot(document.getElementById("root")!).render(<App/>)

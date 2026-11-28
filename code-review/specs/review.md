@@ -1,7 +1,7 @@
 # Working tree review
 Compare the final worktree with HEAD (empty tree before the first commit). Include tracked paths and visible untracked paths. Keep deleted paths selectable. Display Git-detected renames with both names. Ignore rules apply to untracked files.
  
-A local server owns one repository. Browsers request a snapshot over WebSocket and receive replacement snapshots when its contents change. Comments carry the displayed path, side, one-based line and text. A successful acknowledgment has no persistence side effects.
+A local server owns one repository. Browsers request a snapshot over WebSocket and receive replacement snapshots when its contents change. Comments carry the displayed path, side, one-based line and text. An accepted comment is written to the temporary mailbox.
 
 At desktop width start in split view with the explorer visible. Below 760px start inline with the explorer hidden. Allow manual overrides. Previous and next step through diff hunks across files. Every displayed source line accepts a comment.
 
@@ -53,3 +53,7 @@ Files, Presentation and Chat share one collapsible left drawer. Switching tabs o
 ## File-backed chat
 
 Sending nonblank text writes its exact UTF-8 contents to a timestamp-named file in the temporary chat directory printed at server startup. A responder publishes HTML beside it as `<timestamp>.reply`. The originating chat receives the reply under its matching message, including when replies arrive out of order. A live tab recovers its transcript after a socket reconnect. Replies support the same sanitized HTML, Mermaid blocks and code links as presentation pages.
+
+## Inline comment replies
+
+An inline comment uses the timestamped chat mailbox. Its file starts with the repository-relative path, side, one-based source line number and the first 1,000 Unicode code points of the displayed source line, followed by the comment. Keep the composer open on send. Display waiting comments and their rendered HTML replies below that line's input. Switching between paths, sides, lines or the drawer chat must keep each conversation separate, including after a WebSocket reconnect.

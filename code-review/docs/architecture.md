@@ -19,7 +19,7 @@ One Node.js process reviews one repository selected at launch. It resolves the G
 
 **Presentation shares one coordinate model.** Parse each hunk once into old and new line numbers. A deletion advances the old counter, an addition advances the new counter, and context advances both. Split view pairs rows for alignment. Padding has no source coordinate. Inline view consumes the same source lines. Keep panel width, row position and hunk index out of comment identity.
 
-**Comment acknowledgment is the v1 boundary.** A successful response means the backend accepted the location and content. Durable comments would require decisions about storage and how anchors survive later edits. Capture those semantics in the specification before extending the contract.
+**Inline comments share the file mailbox.** The server keeps the source anchor with each comment and projects separate chat and comment transcripts. Reply notifications use the corresponding channel. Reopening a line shows that anchor’s replies.
 
 The browser owns the [selection fragment](../specs/review.md#selection-links). Resolve links against source coordinates in the latest snapshot so a change of diff layout preserves their meaning. The fragment never enters the WebSocket protocol.
 

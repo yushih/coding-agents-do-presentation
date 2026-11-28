@@ -34,7 +34,7 @@ test("worktree inventory, rename, deletion, ignore rules and side coordinates",a
   const [row]=paired(hunks(files[1].patch)[0].lines)
   assert.deepEqual([row.left?.old,row.right?.new,row.left?.text,row.right?.text],[1,1,"old","new"])
 })
-test("socket snapshot, noop comment and unsolicited repository update",{timeout:15000},async t=>{
+test("review updates and isolated file-backed comment and chat replies",{timeout:15000},async t=>{
   const {root,write}=fixture(t)
   const server=spawn(process.execPath,["--import","tsx","server/main.ts",root],{env:{...process.env,PORT:"15473"},stdio:["ignore","pipe","pipe"]})
   try {
@@ -50,12 +50,17 @@ test("socket snapshot, noop comment and unsolicited repository update",{timeout:
       const receive=async()=>Incoming.parse(JSON.parse((await once(ws,"message"))[0].toString()))
       ws.send(JSON.stringify({jsonrpc:"2.0",id:1,method:"review.get"}))
       assert.ok("result" in await receive())
-      ws.send(JSON.stringify({jsonrpc:"2.0",id:2,method:"comment.add",params:{path:"file",line:1,side:"new",content:"example"}}))
-      assert.deepEqual(await receive(),{jsonrpc:"2.0",id:2,result:null})
+      const session=crypto.randomUUID()
+      const location={path:"file",line:1,side:"old",lineText:"😀".repeat(1001)}
+      ws.send(JSON.stringify({jsonrpc:"2.0",id:2,method:"comment.add",params:{...location,session,content:"why?"}}))
+      const result=await receive()
+      assert.ok("result" in result && result.result && "comments" in result.result)
+      const [comment]=result.result.comments
+      assert.equal(await readFile(join(directory,comment.timestamp),"utf8"),
+        'File: "file"\nVersion: old\nLine: 1\nLine text: '+"😀".repeat(1000)+"\n\nwhy?")
       write("file","updated\n")
       const event=await receive()
       assert.ok("method" in event && event.method==="review.updated" && event.params.files[0].patch.includes("+updated"))
-      const session=crypto.randomUUID()
       const text="  Review this change\n"
       ws.send(JSON.stringify({jsonrpc:"2.0",id:3,method:"chat.send",params:{session,text}}))
       const accepted=await receive()
@@ -69,6 +74,11 @@ test("socket snapshot, noop comment and unsolicited repository update",{timeout:
       const update=await reply
       assert.ok("method" in update && update.method==="chat.updated")
       assert.deepEqual(update.params.messages,[{...message,html}])
+      const commentReply=receive()
+      writeFileSync(join(directory,comment.timestamp+".reply"),"<b>Inline only</b>")
+      const inline=await commentReply
+      assert.ok("method" in inline && inline.method==="comment.updated")
+      assert.deepEqual(inline.params.comments,[{...comment,html:"<b>Inline only</b>"}])
       const upload=(body:string)=>fetch("http://127.0.0.1:15473/api/presentation",{
         method:"POST",headers:{"Content-Type":"application/toml"},body
       })

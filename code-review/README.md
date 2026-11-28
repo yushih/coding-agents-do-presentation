@@ -9,7 +9,7 @@ npm run dev -- /absolute/path/to/repository
 
 Open http://127.0.0.1:5173. Set PORT to choose another port. The server resolves the repository root from the supplied directory. Omitting the argument reviews the current directory.
 
-Select a file in the explorer. Previous diff and Next diff navigate hunks across files. Select a line to send its path, revision side, line number and comment. The server acknowledges comments and discards them.
+Select a file in the explorer. Previous diff and Next diff navigate hunks across files. Select a line to send its path, revision side, line number and comment. The server writes the location, source excerpt and comment to the chat mailbox. Publish a matching .reply file to display the response below that line’s comment input.
 
 ## Specification-driven development
 
