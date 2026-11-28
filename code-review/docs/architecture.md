@@ -25,4 +25,6 @@ The browser owns the [selection fragment](../specs/review.md#selection-links). R
 
 The [presentation upload handler](../server/presentation.ts) validates a raw TOML document against the shared Zod contract before publishing it. The process retains the latest accepted pages and sends them over the review socket on upload and connection. The [presentation drawer](../web/PresentationDrawer.tsx) sanitizes page HTML, renders embedded Mermaid diagrams on demand and uses the existing selection fragment for code links.
 
-The shared review drawer owns the tab controls and panels for Files, Presentation and the AI chat placeholder. The review UI keeps tab choice and drawer visibility separate from the selected source range. All three panels stay mounted while switching tabs so the tree and presentation keep their local state.
+The shared review drawer owns the tab controls and panels for Files, Presentation and the Chat panel. The review UI keeps tab choice and drawer visibility separate from the selected source range. All three panels stay mounted while switching tabs so the tree and presentation keep their local state.
+
+The [chat mailbox](../server/chat.ts) allocates a private temporary directory per server run and tracks outstanding timestamped messages. The browser opens a chat session on every connection. The server polls for matching reply files and pushes transcript updates to that session. The [Chat panel](../web/ChatPanel.tsx) displays the user message as plain text and passes reply HTML to the presentation page renderer.

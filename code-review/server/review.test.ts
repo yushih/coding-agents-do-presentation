@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import test,{type TestContext} from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync,spawn } from "node:child_process"
@@ -38,7 +39,9 @@ test("socket snapshot, noop comment and unsolicited repository update",{timeout:
   const server=spawn(process.execPath,["--import","tsx","server/main.ts",root],{env:{...process.env,PORT:"15473"},stdio:["ignore","pipe","pipe"]})
   try {
     const output=createInterface({input:server.stdout})
+    let directory=""
     for await (const line of output) {
+      if(line.startsWith("Chat directory: "))directory=line.slice("Chat directory: ".length)
       if (line.includes(" at http://127.0.0.1:15473")) break
     }
     const ws=new WebSocket("ws://127.0.0.1:15473/rpc")
@@ -52,6 +55,20 @@ test("socket snapshot, noop comment and unsolicited repository update",{timeout:
       write("file","updated\n")
       const event=await receive()
       assert.ok("method" in event && event.method==="review.updated" && event.params.files[0].patch.includes("+updated"))
+      const session=crypto.randomUUID()
+      const text="  Review this change\n"
+      ws.send(JSON.stringify({jsonrpc:"2.0",id:3,method:"chat.send",params:{session,text}}))
+      const accepted=await receive()
+      assert.ok("result" in accepted && accepted.result && "messages" in accepted.result)
+      const [message]=accepted.result.messages
+      assert.match(message.timestamp,/^\d+$/)
+      assert.equal(await readFile(join(directory,message.timestamp),"utf8"),text)
+      const reply=receive()
+      const html="<strong>Review complete</strong>"
+      writeFileSync(join(directory,message.timestamp+".reply"),html)
+      const update=await reply
+      assert.ok("method" in update && update.method==="chat.updated")
+      assert.deepEqual(update.params.messages,[{...message,html}])
       const upload=(body:string)=>fetch("http://127.0.0.1:15473/api/presentation",{
         method:"POST",headers:{"Content-Type":"application/toml"},body
       })

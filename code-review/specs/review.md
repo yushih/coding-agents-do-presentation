@@ -48,4 +48,8 @@ With a presentation loaded, verify that the left drawer opens by default, has a 
 
 ## Shared review drawer
 
-Files, Presentation and AI chat share one collapsible left drawer. Switching tabs or reopening the drawer preserves the current diff selection. Open Files initially unless a presentation arrives before the reviewer chooses a drawer view. Presentation supports the existing code links and diagram rendering. AI chat shows a disabled composer until chat is implemented. Verify tab switching with the pointer and arrow keys at desktop and mobile widths.
+Files, Presentation and Chat share one collapsible left drawer. Switching tabs or reopening the drawer preserves the current diff selection. Open Files initially unless a presentation arrives before the reviewer chooses a drawer view. Presentation supports the existing code links and diagram rendering. Chat keeps its composer at the bottom while the transcript scrolls. Verify tab switching with the pointer and arrow keys at desktop and mobile widths.
+
+## File-backed chat
+
+Sending nonblank text writes its exact UTF-8 contents to a timestamp-named file in the temporary chat directory printed at server startup. A responder publishes HTML beside it as `<timestamp>.reply`. The originating chat receives the reply under its matching message, including when replies arrive out of order. A live tab recovers its transcript after a socket reconnect. Replies support the same sanitized HTML, Mermaid blocks and code links as presentation pages.

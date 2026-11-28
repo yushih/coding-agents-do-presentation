@@ -2,7 +2,7 @@ import React from "react"
 import type { Presentation } from "../api/contract"
 import { PresentationDrawer } from "./PresentationDrawer"
 
-const tabs = ["Files", "Presentation", "AI chat"] as const
+const tabs = ["Files", "Presentation", "Chat"] as const
 export type DrawerTab = typeof tabs[number]
 
 type Props = {
@@ -10,14 +10,15 @@ type Props = {
   active: DrawerTab
   select: (tab: DrawerTab) => void
   presentation?: Presentation
+  chat: React.ReactNode
   children: React.ReactNode
 }
 
-export function ReviewDrawer({open, active, select, presentation, children}: Props) {
+export function ReviewDrawer({open, active, select, presentation, chat, children}: Props) {
   const panels = [
     children,
     presentation ? <PresentationDrawer presentation={presentation}/> : <p>No presentation loaded.</p>,
-    <label>AI chat<textarea disabled aria-label="Chat message" placeholder="Chat is not available yet."/></label>
+    chat
   ]
   return <aside id="review-drawer" aria-label="Review drawer" hidden={!open}>
     <div role="tablist" aria-label="Review tools" className="drawer-tabs">

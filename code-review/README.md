@@ -36,3 +36,7 @@ html = """<pre class="mermaid">flowchart LR
 ```
 
 A successful upload returns HTTP 204 and replaces the presentation for connected reviewers. New tabs receive the latest presentation. It is held in memory until the server exits.
+
+## Replying to a chat message
+
+At startup the server prints `Chat directory: <path>`. Each submitted message appears there as a UTF-8 file named with a unique Unix timestamp in milliseconds. To reply, write an HTML snippet to a staging file, then rename it to `<timestamp>.reply` in that directory. The rename publishes the complete reply atomically. The server delivers the reply to the originating chat, which supports the same Mermaid blocks and selection links as a presentation page.

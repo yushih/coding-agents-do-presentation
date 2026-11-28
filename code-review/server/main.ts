@@ -5,6 +5,7 @@ import { createServer as createVite } from "vite"
 import { WebSocketServer, WebSocket } from "ws"
 import { receivePresentation } from "./presentation"
 import { Request, PresentationUpload, type Presentation } from "../api/contract"
+import {createChat} from "./chat"
 import { git,snapshot } from "./repository"
 
 const target=resolve(process.argv[2] ?? ".")
@@ -27,12 +28,16 @@ server.on("request",(request,response)=>{
     for(const ws of sockets.clients) if(ws.readyState===WebSocket.OPEN) ws.send(event)
   })
 })
+const chat=await Effect.runPromise(createChat)
+console.log("Chat directory: "+chat.directory)
+const subscribers=new Map<WebSocket,string>()
 const sockets=new WebSocketServer({noServer:true})
 server.on("upgrade",(req,socket,head)=>{
   if(req.url!=="/rpc" || req.headers.host!==host+":"+port || (req.headers.origin && req.headers.origin!=="http://"+host+":"+port)) return socket.destroy()
   sockets.handleUpgrade(req,socket,head,ws=>sockets.emit("connection",ws))
 })
 sockets.on("connection",ws=>{
+  ws.on("close",()=>subscribers.delete(ws))
   ws.on("error",console.error)
   if(presentation) ws.send(presentationEvent(presentation))
   ws.on("message",raw=>{
@@ -42,12 +47,28 @@ sockets.on("connection",ws=>{
     const req=Request.safeParse(value)
     if(!req.success){
       const valid=value?.jsonrpc==="2.0" && typeof value.method==="string"
-      const known=["review.get","comment.add"].includes(value?.method)
+      const known=["review.get","comment.add","chat.open","chat.send"].includes(value?.method)
       return fail(typeof value?.id==="number" || typeof value?.id==="string"?value.id:null,valid?(known?-32602:-32601):-32600,valid?(known?"Invalid parameters":"Unknown method"):"Invalid request")
+    }
+    const request=req.data
+    if(request.method==="chat.open" || request.method==="chat.send"){
+      const {session}=request.params
+      subscribers.set(ws,session)
+      const operation=request.method==="chat.open" ? Effect.succeed(chat.transcript(session)) : chat.send(session,request.params.text)
+      Effect.runFork(operation.pipe(Effect.match({
+        onSuccess:result=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({jsonrpc:"2.0",id:request.id,result}))},
+        onFailure:()=>{if(ws.readyState===WebSocket.OPEN)fail(request.id,-32000,"Could not write the chat message.")}
+      })))
+      return
     }
     ws.send(JSON.stringify({jsonrpc:"2.0",id:req.data.id,result:req.data.method==="review.get"?current:null}))
   })
 })
+const replies=chat.poll(session=>{
+  const event=JSON.stringify({jsonrpc:"2.0",method:"chat.updated",params:chat.transcript(session)})
+  for(const [ws,owner] of subscribers)if(owner===session && ws.readyState===WebSocket.OPEN)ws.send(event)
+})
+Effect.runFork(replies.pipe(Effect.catchAll(Effect.logError),Effect.delay("250 millis"),Effect.forever))
 const refresh=Effect.gen(function*(){
   if(!sockets.clients.size)return
   const next=yield* snapshot(root)

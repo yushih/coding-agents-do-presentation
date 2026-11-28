@@ -11,7 +11,7 @@ async function loadMermaid() {
 }
 let renderer: ReturnType<typeof loadMermaid> | undefined
 
-function PageContent({html}: {html:string}) {
+export function PageContent({html}: {html:string}) {
   const container = useRef<HTMLDivElement>(null)
   useEffect(()=>{
     const host = container.current!

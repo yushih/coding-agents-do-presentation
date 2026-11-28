@@ -1,8 +1,9 @@
 import React,{useState,useEffect,useMemo,useRef} from "react"
 import {createRoot} from "react-dom/client"
-import {Incoming,Request,type Anchor,type Snapshot,type Presentation,type FileEntry} from "../api/contract"
+import {Incoming,Request,type Anchor,type Snapshot,type ChatTranscript,type Presentation,type FileEntry} from "../api/contract"
 import {hunks,paired,type Line} from "./hunks"
 import {parseFragment,formatFragment,readTextSelection,type Address} from "./fragment"
+import {ChatPanel} from "./ChatPanel"
 import {ReviewDrawer,type DrawerTab} from "./ReviewDrawer"
 import "./style.css"
 
@@ -49,22 +50,43 @@ function App(){
   const [status,setStatus]=useState("Connecting"),[index,setIndex]=useState(0)
   const [anchor,setAnchor]=useState<Anchor>(),[content,setContent]=useState(""),[notice,setNotice]=useState("")
   const [pending,setPending]=useState(false)
+  const [chatSession]=useState(()=>crypto.randomUUID())
+  const [messages,setMessages]=useState<ChatTranscript["messages"]>([])
+  const [draft,setDraft]=useState(""),[chatError,setChatError]=useState("")
+  const [sending,setSending]=useState(false)
+  const chatRequest=useRef<{id:number,text:string}|null>(null)
+  function sendChat(){
+    const ws=socket.current
+    if(ws?.readyState!==WebSocket.OPEN || chatRequest.current || !draft.trim())return
+    const id=++sequence.current
+    chatRequest.current={id,text:draft}
+    setSending(true);setChatError("")
+    ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id,method:"chat.send",params:{session:chatSession,text:draft}})))
+  }
   const socket=useRef<WebSocket|null>(null),sequence=useRef(0)
   useEffect(()=>{
     let active=true,timer:ReturnType<typeof setTimeout>
     function connect(){
       const ws=new WebSocket('ws://'+location.host+'/rpc')
       socket.current=ws
-      ws.onopen=()=>{setPresentation(undefined);setStatus("Connected");ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"review.get"})))}
+      ws.onopen=()=>{ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"chat.open",params:{session:chatSession}})));setPresentation(undefined);setStatus("Connected");ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"review.get"})))}
       ws.onmessage=e=>{
         const msg=Incoming.parse(JSON.parse(e.data))
         if("method" in msg && msg.method==="presentation.updated"){setPresentation(msg.params);if(!drawerChosen.current){setTab("Presentation");setOpen(true)}return}
+        if("method" in msg && msg.method==="chat.updated"){setMessages(msg.params.messages);return}
+        const sent=chatRequest.current
+        if(sent && "id" in msg && msg.id===sent.id){
+          chatRequest.current=null;setSending(false)
+          if("error" in msg){setChatError(msg.error.message);return}
+          setDraft(current=>current===sent.text?"":current)
+        }
+        if("result" in msg && msg.result && "messages" in msg.result){setMessages(msg.result.messages);return}
         if("error" in msg){setPending(false);setNotice(msg.error.message);return}
         const data="params" in msg?msg.params:msg.result
-        if(data)setReview(data)
+        if(data && "files" in data)setReview(data)
         else {setPending(false);setAnchor(undefined);setContent("");setNotice("Comment received")}
       }
-      ws.onclose=()=>{if(active){setPending(false);setStatus("Reconnecting");timer=setTimeout(connect,1000)}}
+      ws.onclose=()=>{if(active){if(chatRequest.current){chatRequest.current=null;setSending(false);setChatError("Connection interrupted. Check the conversation before resending.")}setPending(false);setStatus("Reconnecting");timer=setTimeout(connect,1000)}}
     }
     connect();return ()=>{active=false;clearTimeout(timer);socket.current?.close()}
   },[])
@@ -120,7 +142,7 @@ function App(){
           : line.text}</code></div>
   }
   return <><header><strong>Worktree Review</strong><span>{review?.repository}</span><button className="drawer-toggle" aria-expanded={open} aria-controls="review-drawer" onClick={()=>{drawerChosen.current=true;setOpen(!open)}}>{open?"Hide drawer":"Show drawer"}</button><em>{status}</em></header>
-  <div className="layout"><ReviewDrawer open={open} active={tab} select={next=>{drawerChosen.current=true;setTab(next)}} presentation={presentation}>
+  <div className="layout"><ReviewDrawer open={open} active={tab} select={next=>{drawerChosen.current=true;setTab(next)}} presentation={presentation} chat={<ChatPanel messages={messages} draft={draft} setDraft={setDraft} send={sendChat} enabled={!sending&&status==="Connected"} error={chatError}/>} >
     <Branch node={directory} selected={selected?.path??""} select={choose}/>
   </ReviewDrawer>
   <main><nav><div className="switch"><button aria-pressed={split} onClick={()=>setSplit(true)}>Split</button><button aria-pressed={!split} onClick={()=>setSplit(false)}>Inline</button></div><button disabled={position<=0} onClick={()=>step(-1)}>Previous diff</button><button disabled={position+1>=stops.length} onClick={()=>step(1)}>Next diff</button></nav>
