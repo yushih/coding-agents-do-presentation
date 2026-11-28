@@ -38,9 +38,8 @@ function PageContent({html}: {html:string}) {
   return <div className="page-content" ref={container}/>
 }
 
-export function PresentationDrawer({presentation,visible}: {presentation:Presentation,visible:boolean}) {
-  return <div id="presentation" role="region" aria-label="Presentation" className="presentation" hidden={!visible}>
-    <h2>Presentation</h2>
+export function PresentationDrawer({presentation}: {presentation:Presentation}) {
+  return <div className="presentation">
     {presentation.pages.map((page,index)=><div key={index} className="presentation-page">
       <div className="page-number" aria-label={`Page ${index+1} of ${presentation.pages.length}`}>{index+1} / {presentation.pages.length}</div>
       <PageContent html={page.html}/>

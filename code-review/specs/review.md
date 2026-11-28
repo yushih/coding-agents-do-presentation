@@ -45,3 +45,7 @@ Opening a link or using browser history restores the file and highlights the dis
 Upload a TOML presentation as described in [the presentation design](../PRESENTATION_DESIGN.md). Connected reviewers see the ordered pages and new connections receive the latest accepted presentation. Reject an invalid upload without replacing the current pages. Reloading the server starts a fresh session.
 
 With a presentation loaded, verify that the left drawer opens by default, has a numbered separator above each page and scrolls independently. Toggle it and check that the review pane uses the freed space. A page can contain formatted HTML, Mermaid diagrams and selection links. Follow a link and verify the corresponding source highlight in the review pane.
+
+## Shared review drawer
+
+Files, Presentation and AI chat share one collapsible left drawer. Switching tabs or reopening the drawer preserves the current diff selection. Open Files initially unless a presentation arrives before the reviewer chooses a drawer view. Presentation supports the existing code links and diagram rendering. AI chat shows a disabled composer until chat is implemented. Verify tab switching with the pointer and arrow keys at desktop and mobile widths.

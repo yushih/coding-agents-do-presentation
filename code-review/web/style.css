@@ -9,8 +9,6 @@
 .line.selected-line {box-shadow:inset 3px 0 #9b6900}
 .line:focus-visible {outline:2px solid #138165;outline-offset:-2px}
 
-.presentation {flex:0 0 clamp(240px,28vw,540px);min-width:0;overflow:auto;overscroll-behavior:contain;background:#f3f5f1;border-right:1px solid #c8d2cd;padding:16px}
-.presentation-toggle {color:#173b33;font-size:13px}
 .page-number {display:flex;align-items:center;gap:8px;margin:16px 0 8px;color:#50665b;font:12px monospace}
 .page-number::after {content:"";height:1px;background:#c8d2cd;flex:1}
 .page-content {background:white;padding:12px;overflow-wrap:anywhere;overflow:auto}
@@ -18,9 +16,16 @@
 .page-content :last-child {margin-bottom:0}
 .page-content img,.page-content svg {max-width:100%;height:auto}
 .page-content a {color:#175c49;text-decoration:underline}
+
+#review-drawer {display:flex;flex-direction:column;width:clamp(256px,27vw,510px);padding:0;overflow:hidden}
+#review-drawer[hidden] {display:none}
+.drawer-tabs {display:flex;border-bottom:1px solid #c8d2cd;padding:4px;gap:2px}
+.drawer-tabs button {flex:auto;background:transparent;border:0}
+.drawer-tabs button[aria-selected=true] {background:#285245;color:white}
+.drawer-panel {min-height:0;overflow:auto;padding:12px;overscroll-behavior:contain}
+.drawer-toggle {color:#173b33;white-space:nowrap}
 @media(max-width:759px){
-  .presentation {flex-basis:42%;padding:8px}
-  header:has(.presentation-toggle) {gap:6px;padding:0 6px}
-  header:has(.presentation-toggle) span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-  .presentation-toggle {line-height:1.2}
+  #review-drawer {top:56px;width:min(85vw,340px)}
+  header {gap:6px}
+  header span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }

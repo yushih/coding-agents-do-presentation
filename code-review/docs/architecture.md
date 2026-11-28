@@ -24,3 +24,5 @@ One Node.js process reviews one repository selected at launch. It resolves the G
 The browser owns the [selection fragment](../specs/review.md#selection-links). Resolve links against source coordinates in the latest snapshot so a change of diff layout preserves their meaning. The fragment never enters the WebSocket protocol.
 
 The [presentation upload handler](../server/presentation.ts) validates a raw TOML document against the shared Zod contract before publishing it. The process retains the latest accepted pages and sends them over the review socket on upload and connection. The [presentation drawer](../web/PresentationDrawer.tsx) sanitizes page HTML, renders embedded Mermaid diagrams on demand and uses the existing selection fragment for code links.
+
+The shared review drawer owns the tab controls and panels for Files, Presentation and the AI chat placeholder. The review UI keeps tab choice and drawer visibility separate from the selected source range. All three panels stay mounted while switching tabs so the tree and presentation keep their local state.

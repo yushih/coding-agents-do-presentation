@@ -3,7 +3,7 @@ import {createRoot} from "react-dom/client"
 import {Incoming,Request,type Anchor,type Snapshot,type Presentation,type FileEntry} from "../api/contract"
 import {hunks,paired,type Line} from "./hunks"
 import {parseFragment,formatFragment,readTextSelection,type Address} from "./fragment"
-import {PresentationDrawer} from "./PresentationDrawer"
+import {ReviewDrawer,type DrawerTab} from "./ReviewDrawer"
 import "./style.css"
 
 const narrow=matchMedia("(max-width:759px)").matches
@@ -28,7 +28,8 @@ function Branch({node,selected,select}:{node:Folder,selected:string,select:(path
 }
 function App(){
   const [presentation,setPresentation]=useState<Presentation>()
-  const [showPresentation,setShowPresentation]=useState(true)
+  const [tab,setTab]=useState<DrawerTab>("Files")
+  const drawerChosen=useRef(false)
   const [review,setReview]=useState<Snapshot>(),[hash,setHash]=useState(location.hash)
   const address=useMemo(()=>parseFragment(hash),[hash])
   const path=address?.path, range=address?.range
@@ -40,7 +41,7 @@ function App(){
     setHash(fragment)
   }
   useEffect(()=>{
-    function restore(){setHash(location.hash);setAnchor(undefined);setNotice("");setIndex(0)}
+    function restore(){if(matchMedia("(max-width:759px)").matches)setOpen(false);setHash(location.hash);setAnchor(undefined);setNotice("");setIndex(0)}
     window.addEventListener("hashchange",restore)
     return ()=>window.removeEventListener("hashchange",restore)
   },[])
@@ -57,7 +58,7 @@ function App(){
       ws.onopen=()=>{setPresentation(undefined);setStatus("Connected");ws.send(JSON.stringify(Request.parse({jsonrpc:"2.0",id:++sequence.current,method:"review.get"})))}
       ws.onmessage=e=>{
         const msg=Incoming.parse(JSON.parse(e.data))
-        if("method" in msg && msg.method==="presentation.updated"){setPresentation(msg.params);return}
+        if("method" in msg && msg.method==="presentation.updated"){setPresentation(msg.params);if(!drawerChosen.current){setTab("Presentation");setOpen(true)}return}
         if("error" in msg){setPending(false);setNotice(msg.error.message);return}
         const data="params" in msg?msg.params:msg.result
         if(data)setReview(data)
@@ -118,9 +119,11 @@ function App(){
           ? <>{line.text.slice(0,start)}<mark>{line.text.slice(start,end)}</mark>{line.text.slice(end)}</>
           : line.text}</code></div>
   }
-  return <><header><strong>Worktree Review</strong><span>{review?.repository}</span>{presentation&&<button className="presentation-toggle" aria-expanded={showPresentation} aria-controls="presentation" onClick={()=>setShowPresentation(!showPresentation)}>{showPresentation?"Hide presentation":"Show presentation"}</button>}<em>{status}</em></header>
-  <div className="layout">{presentation&&<PresentationDrawer visible={showPresentation} presentation={presentation}/>}{open&&<aside><h2>Files</h2><Branch node={directory} selected={selected?.path??""} select={choose}/></aside>}
-  <main><nav><button onClick={()=>setOpen(!open)} aria-expanded={open}>{open?"Hide files":"Show files"}</button><div className="switch"><button aria-pressed={split} onClick={()=>setSplit(true)}>Split</button><button aria-pressed={!split} onClick={()=>setSplit(false)}>Inline</button></div><button disabled={position<=0} onClick={()=>step(-1)}>Previous diff</button><button disabled={position+1>=stops.length} onClick={()=>step(1)}>Next diff</button></nav>
+  return <><header><strong>Worktree Review</strong><span>{review?.repository}</span><button className="drawer-toggle" aria-expanded={open} aria-controls="review-drawer" onClick={()=>{drawerChosen.current=true;setOpen(!open)}}>{open?"Hide drawer":"Show drawer"}</button><em>{status}</em></header>
+  <div className="layout"><ReviewDrawer open={open} active={tab} select={next=>{drawerChosen.current=true;setTab(next)}} presentation={presentation}>
+    <Branch node={directory} selected={selected?.path??""} select={choose}/>
+  </ReviewDrawer>
+  <main><nav><div className="switch"><button aria-pressed={split} onClick={()=>setSplit(true)}>Split</button><button aria-pressed={!split} onClick={()=>setSplit(false)}>Inline</button></div><button disabled={position<=0} onClick={()=>step(-1)}>Previous diff</button><button disabled={position+1>=stops.length} onClick={()=>step(1)}>Next diff</button></nav>
   <section ref={section} onPointerDown={()=>{dragged.current=false}} onPointerUp={()=>{dragged.current=captureSelection()}} onKeyUp={e=>{if(e.shiftKey)captureSelection()}}><h1>{selected?.path??path??(review?"Empty repository":"Opening repository…")}</h1>{linkError&&<p role="status">{linkError}</p>}{selected&&<p>{selected.status}{selected.from&&' · moved from '+selected.from}</p>}
   {selected&&!blocks.length&&<pre>{selected.patch || (selected.status==="clean"?"No uncommitted changes.":"No text changes.")}</pre>}
   {blocks.map((h,i)=><article key={i} id={'hunk-'+i}><h3>{h.heading}</h3>{split?<><div className="pair labels"><span>HEAD</span><span>Working tree</span></div>{paired(h.lines).map((r,k)=><div className="pair" key={k}>{cell(r.left,"old")}{cell(r.right,"new")}</div>)}</>:h.lines.map((l,k)=><React.Fragment key={k}>{cell(l,l.kind==="-"?"old":"new")}</React.Fragment>)}</article>)}</section>
